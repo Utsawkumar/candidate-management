@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: candidate-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-candidates}
+      POSTGRES_USER: ${DATABASE_USERNAME:-candidate_app}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-candidate_local_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - candidate_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-candidate_app} -d ${POSTGRES_DB:-candidates}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: candidate-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-candidates}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-candidate_app}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-candidate_local_password}
+      APP_USERNAME: ${APP_USERNAME:-admin}
+      APP_PASSWORD: ${APP_PASSWORD:-local-dev-only-change-me}
+      APP_READER_USERNAME: ${APP_READER_USERNAME:-reader}
+      APP_READER_PASSWORD: ${APP_READER_PASSWORD:-local-reader-only-change-me}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-20}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-5}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q '\"status\":\"UP\"' || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+volumes:
+  candidate_data:

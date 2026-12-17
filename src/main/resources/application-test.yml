@@ -1,0 +1,13 @@
+app:
+  security:
+    username: admin
+    password: local-dev-only-change-me
+    reader-username: reader
+    reader-password: local-reader-only-change-me
+    require-strong-credentials: false
+  openapi:
+    public: true
+  rate-limit:
+    enabled: true
+    requests-per-minute: 600
+    burst-capacity: 120

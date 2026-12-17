@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: candidate-management
+  profiles:
+    default: dev
+  datasource:
+    hikari:
+      pool-name: candidate-hikari-pool
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:3000}
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      leak-detection-threshold: ${DB_LEAK_DETECTION_MS:10000}
+      data-source-properties:
+        ApplicationName: candidate-management
+        reWriteBatchedInserts: true
+        options: -c statement_timeout=${DB_STATEMENT_TIMEOUT_MS:5000} -c lock_timeout=${DB_LOCK_TIMEOUT_MS:2000}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  compression:
+    enabled: true
+    min-response-size: 1024
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+  tomcat:
+    threads:
+      max: ${SERVER_MAX_THREADS:200}
+      min-spare: ${SERVER_MIN_THREADS:10}
+    accept-count: 100
+    max-swallow-size: 64KB
+    max-http-form-post-size: 64KB
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] [cid=%X{correlationId:-none}] %logger{36} - %msg%n"
+
+app:
+  security:
+    require-strong-credentials: true
+  openapi:
+    public: false
+  cors:
+    allowed-origins: []
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${RATE_LIMIT_RPM:120}
+    burst-capacity: ${RATE_LIMIT_BURST:40}
+    max-tracked-clients: 10000
+  request-limits:
+    max-body-bytes: ${MAX_REQUEST_BODY_BYTES:65536}

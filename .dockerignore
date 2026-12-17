@@ -1,0 +1,10 @@
+target/
+.idea/
+.git/
+.vscode/
+*.iml
+*.log
+.env
+load-tests/
+docs/
+README.md

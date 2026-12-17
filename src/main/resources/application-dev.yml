@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/candidates}
+    username: ${DATABASE_USERNAME:candidate_app}
+    password: ${DATABASE_PASSWORD:candidate_local_password}
+
+app:
+  security:
+    username: ${APP_USERNAME:admin}
+    password: ${APP_PASSWORD:local-dev-only-change-me}
+    reader-username: ${APP_READER_USERNAME:reader}
+    reader-password: ${APP_READER_PASSWORD:local-reader-only-change-me}
+    require-strong-credentials: false
+  openapi:
+    public: true
+  rate-limit:
+    requests-per-minute: ${RATE_LIMIT_RPM:600}
+    burst-capacity: ${RATE_LIMIT_BURST:120}
