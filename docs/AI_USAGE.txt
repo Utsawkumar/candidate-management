@@ -1,40 +1,49 @@
-# AI-Assisted Development Notes
+AI-assisted development process  
+Candidate Management API
 
-## Where I Used AI
+1. How I used AI
 
-I used AI coding assistants during development as a pair-programming tool to speed up boilerplate and stress-test design choices:
+I used ChatGPT as a development assistant throughout the project, mostly when I needed a second opinion, wanted to check an implementation approach, or was working through an issue. I saw it as a way to speed up research and explore different options—not as a substitute for understanding the code or making the final engineering decisions.
 
-- **Project scaffolding:** Outlining the layered enterprise package layout (`config`, `controller`, `dto`, `entity`, `exception`, `filter`, `mapper`, `repository`, `service`, `specification`, `util`), Maven dependencies, and Spring profiles (`dev`, `prod`, `test`).
-- **Database and query design:** Comparing PostgreSQL indexing options for substring search (`pg_trgm` GIN vs full-text `tsvector`) and reviewing keyset cursor pagination patterns in Spring Data JPA.
-- **Boilerplate and tests:** Drafting initial DTO records, RFC 9457 `ProblemDetail` mappings, security filter scaffolding, and baseline unit/`@WebMvcTest` cases, plus the `k6` load-test script.
-- **Documentation review:** Structuring the README and design notes cleanly.
+It was most helpful in these areas:
 
-## How I Used It
+Project structure and design: Discussing a simple Spring Boot structure with controllers, services, repositories, DTOs, and validation. The goal was to keep responsibilities clear without introducing extra layers or infrastructure the assignment didn’t require.
 
-Instead of generating the whole project in one shot, I worked feature by feature:
-1. Built the core CRUD and JPA Specification search first, then reviewed SQL behavior and edge cases.
-2. Added security hardening, observability, and optimistic locking iteratively after inspecting what was missing from the initial setup.
-3. Used AI to review potential OWASP and Hibernate pitfalls (for example, `N+1` lazy collection fetches and missing exception handlers).
+Database setup: Investigating a PostgreSQL startup error indicating that the database named 'candidates' didn’t exist. AI helped pinpoint the immediate cause and suggested how to create the database and verify the JDBC configuration.
 
-## How I Validated the Output
+Test code and Java syntax: Resolving a Java text-block syntax error in an integration test. Since the opening triple quotes require a line terminator, I reformatted the JSON payload as a valid Java text block.
 
-Every AI-suggested change was reviewed against actual Spring Boot 3.4 / Hibernate 6 / PostgreSQL 16 behavior and verified with automated checks:
+Quality review: Using the assignment’s quality criteria—maintainability, scalability, performance, security, error handling, testing, API design, data modelling, logging, and documentation—as a review checklist.
 
-- **Compilation and unit/slice tests:** Ran `mvn test` across unit tests (`CandidateTest`, `CandidateRequestValidationTest`, `CandidateCursorTest`, `CandidateServiceTest`, `SecurityAndFilterUnitTest`) and `@WebMvcTest` security/API tests (`CandidateControllerSecurityWebMvcTest`).
-- **Contract and error verification:** Checked that invalid UUIDs, invalid enum query params, malformed JSON, oversized payloads (`>64 KB`), and missing auth all return consistent `application/problem+json` responses without leaking internal details.
-- **Migration safety:** Verified that Flyway changes were added as an additive `V2` migration without altering `V1`.
+2. How I checked the suggestions
+I checked each suggestion against the project’s actual setup and the behaviour the application is expected to support. For code changes, the plan was to compile the project and run the relevant unit or integration tests. For database changes, I verified that the database name, port and JDBC URL matched the local PostgreSQL configuration.
 
-## Changes I Made to AI-Generated Output
+I also reviewed the test output instead of assuming the tests had passed. The troubleshooting log available during development showed Testcontainers starting its Docker initialisation, but the captured output ended before the final result appeared. So I treated that run as inconclusive—not as a successful integration-test run. The full test suite still needs to be run, and its results checked.
 
-1. **Replaced `JOIN` + `DISTINCT` with `EXISTS` in `CandidateSpecifications`:** The initial skill filter joined `candidate_skills` and set `criteriaQuery.distinct(true)`. I switched it to a correlated `EXISTS` subquery so pagination counts stay accurate without row multiplication or extra `DISTINCT` sorting.
-2. **Fixed `N+1` queries on `skills`:** The initial `@ElementCollection(fetch = FetchType.LAZY)` triggered a separate query per candidate row during paginated searches. I added `@BatchSize(size = 100)` on `Candidate.skills` (since `JOIN FETCH` with pagination forces Hibernate to paginate in memory).
-3. **Closed the optimistic-locking gap:** The initial entity had `@Version`, but neither the response DTO nor `PUT` accepted or returned a version. I exposed `version` and `ETag` headers and enforced `If-Match` / body `version` checks in `CandidateService` (`409 Conflict` on stale updates).
-4. **Fixed missing MVC exception mappings:** Invalid UUID path variables and invalid `CandidateStatus` query parameters originally fell through to the catch-all `500` handler. I added explicit `400 Bad Request` handlers for `MethodArgumentTypeMismatchException`, `MissingServletRequestParameterException`, and parameter-level `ConstraintViolationException`.
-5. **Added a bounded Docker check for integration tests:** On Windows with an unresponsive Docker named pipe, `@Testcontainers(disabledWithoutDocker = true)` hung instead of skipping. I added `PostgresAvailableCondition` with a 5-second timeout and an optional `TEST_DATABASE_URL` override for external PostgreSQL 16.
+3. What I changed or adapted
+Kept the proposed design focused on a conventional layered Spring Boot application. I didn’t add microservices or distributed infrastructure simply to make the project seem more advanced.
 
-## AI Recommendations I Chose Not to Follow
+Used a Java text block with the opening delimiter on its own line, making the JSON test request easier to read while keeping the syntax valid.
 
-- **Redis-backed distributed rate limiting and caching:** Adding Redis for an assignment-sized REST API introduces infrastructure overhead without measured traffic to justify it. I implemented a bounded-memory in-process token bucket (`RateLimitFilter`) for single-node protection and documented moving rate limiting to an API gateway or Redis if deployed across multiple replicas.
-- **Elasticsearch / OpenSearch for candidate search:** Unnecessary operational complexity at this stage; PostgreSQL `pg_trgm` GIN indexes keep search transactional and inside one database.
-- **MapStruct + extra service/DAO interfaces:** With one primary aggregate (`Candidate`), a lightweight explicit `CandidateMapper` utility and direct `CandidateService` -> `CandidateRepository` wiring keep mapping clean and stack traces easy to debug without annotation-processor complexity.
-- **H2 in-memory fallback for integration tests:** H2 diverges from PostgreSQL on `pg_trgm`, `TIMESTAMPTZ`, `CHECK` constraints, and `ON DELETE CASCADE`, so I kept integration tests strictly on PostgreSQL 16 (via Testcontainers or `TEST_DATABASE_URL`).
+Kept Flyway as the schema migration tool. The database-not-found error should be resolved by creating or configuring the database, not by disabling migrations to work around it.
+
+Treated scalability claims as design goals until they’re backed by load-test results. Pagination and well-designed database queries are useful foundations, but they don’t prove the application can handle a specific number of users or records.
+
+Based verification on the project’s actual test output. I didn’t claim that the integration tests had passed when the available log showed no final result.
+
+4. Where I chose not to follow an AI recommendation
+I set aside suggestions that would add complexity without meeting an existing need. A small candidate-management API, for instance, doesn’t need a microservice architecture, message broker, or distributed cache by default. These choices add operational overhead, so they should be considered only when actual requirements support them.
+I also didn’t assume that a suggested configuration or code snippet made the application secure or production-ready. Security, concurrency, and performance must be assessed in the running application using tests and appropriate tools.
+
+5. My approach and responsibility
+I’m responsible for the code and decisions in this project. I treated AI-generated explanations and examples as starting points, reviewed them, and adapted them to fit the existing project. I used compiler output, application logs, and tests to troubleshoot issues. If validation is still pending, I’ve said so rather than claiming results that haven’t been demonstrated.
+
+6. Remaining validation
+Run the full Maven test suite and make sure all unit and integration tests pass.
+Verify that Testcontainers can launch PostgreSQL in the development environment, or document the supported test setup.
+Test invalid requests, authentication failures, not-found responses, and concurrent updates.
+Review database indexes and representative query plans, and add load tests before making claims about throughput or scalability.
+Run dependency and security checks, then review the logs to ensure they don’t expose passwords, tokens, or personal data.
+Check that the README and API documentation match the final implementation.
+Summary: AI was most helpful as a practical assistant for investigating errors, weighing design choices, and building a checklist. I based implementation decisions on the project’s needs and on results that could be verified.
+
