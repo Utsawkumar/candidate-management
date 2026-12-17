@@ -1,6 +1,6 @@
 # Candidate Management API
 
-A production-minded Java 22 / Spring Boot 3.4 REST API for creating, viewing, updating, deleting, searching, and filtering candidate records backed by PostgreSQL 16 and Flyway.
+A Java 22 / Spring Boot 3.4 REST API for creating, viewing, updating, deleting, searching, and filtering candidate records backed by PostgreSQL 16 and Flyway.
 
 ## Technology Stack
 
@@ -12,16 +12,25 @@ A production-minded Java 22 / Spring Boot 3.4 REST API for creating, viewing, up
 - **Testing:** JUnit 5, Mockito, Spring Security Test, MockMvc (`@WebMvcTest`), Testcontainers (`postgres:16-alpine`)
 - **Load Testing & Packaging:** k6, multi-stage Docker & Docker Compose
 
-## Architecture Overview
+## Project Structure
 
-The application is a stateless modular monolith with clear separation of concerns:
+The project follows a standard enterprise Spring Boot layered package layout under `com.example.candidates`:
 
-- **Filters (`config`):** `CorrelationIdFilter` (sanitizes/propagates `X-Request-Id` into MDC and logs PII-free request summaries), `RequestSizeLimitFilter` (enforces 64 KB body cap on both `Content-Length` and chunked bodies), `RateLimitFilter` (bounded token-bucket IP limiter returning `429` + `Retry-After`).
-- **Security (`config`):** Stateless Spring Security HTTP Basic with BCrypt, RBAC (`ADMIN` vs `READER`), fail-fast strong credential checks in `prod`, strict HTTP security headers, explicit CORS configuration, and RFC 9457 JSON responses for `401`/`403`.
-- **Controller (`candidate`):** Validates request DTOs, query params, allowlisted sort fields, and `If-Match` / `ETag` optimistic-locking headers.
-- **Service (`candidate`):** Owns transaction boundaries, normalization, optimistic concurrency enforcement, bounded offset pagination, and keyset cursor pagination.
-- **Repository & Specifications (`candidate`):** Spring Data JPA + Specifications using parameterized criteria, `EXISTS` subqueries for skill filtering (no `JOIN` + `DISTINCT` multiplication), and `@BatchSize(size = 100)` to eliminate N+1 `candidate_skills` queries.
-- **Error Handling (`common`):** `GlobalExceptionHandler` + `ProblemDetailWriter` returning consistent RFC 9457 `application/problem+json` responses without leaking stack traces or SQL details.
+```text
+src/main/java/com/example/candidates/
+├── CandidateApplication.java
+├── config/          # SecurityConfig, AppSecurityProperties, AppRateLimitProperties, OpenApiConfig
+├── controller/      # CandidateController (REST endpoints, Bean Validation, ETag / If-Match)
+├── dto/             # CandidateRequest, CandidateResponse, PagedResponse, CursorPageResponse
+├── entity/          # Candidate, CandidateStatus
+├── exception/       # GlobalExceptionHandler, ProblemDetailWriter (RFC 9457), domain exceptions
+├── filter/          # CorrelationIdFilter, RequestSizeLimitFilter, RateLimitFilter
+├── mapper/          # CandidateMapper (explicit entity <-> DTO mapping)
+├── repository/      # CandidateRepository (Spring Data JPA + JpaSpecificationExecutor)
+├── service/         # CandidateService (@Transactional rules, locking, pagination)
+├── specification/   # CandidateSpecifications (dynamic parameterized Criteria queries)
+└── util/            # CandidateCursor, CandidateSortField
+```
 
 ## Prerequisites
 
@@ -76,8 +85,8 @@ docker compose up -d --build
 mvn test
 ```
 
-- Unit tests and `@WebMvcTest` security/API tests run without Docker.
-- PostgreSQL integration tests (`CandidateApiIntegrationTest`) run against Testcontainers `postgres:16-alpine` when Docker responds, or against an external PostgreSQL 16 database if `TEST_DATABASE_URL` (`TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD`) is provided. If Docker is unavailable/unresponsive and `TEST_DATABASE_URL` is unset, PostgreSQL integration tests skip cleanly within 5 seconds rather than hanging.
+- Unit tests (`entity`, `dto`, `util`, `service`, `filter`) and `@WebMvcTest` security/API tests (`controller`) run without Docker.
+- PostgreSQL integration tests (`integration/CandidateApiIntegrationTest`) run against Testcontainers `postgres:16-alpine` when Docker responds, or against an external PostgreSQL 16 database if `TEST_DATABASE_URL` (`TEST_DATABASE_USERNAME`, `TEST_DATABASE_PASSWORD`) is provided. If Docker is unavailable/unresponsive and `TEST_DATABASE_URL` is unset, PostgreSQL integration tests skip cleanly within 5 seconds rather than hanging.
 
 ## API Endpoints
 
@@ -100,7 +109,7 @@ GET /api/v1/candidates?q=grace&location=new%20york&minExperience=5&maxExperience
 
 ## Security & Privacy Considerations
 
-- **Stateless HTTP Basic Trade-off:** Per-request BCrypt verification adds significant CPU latency (~100+ ms/request at cost 10). For high-throughput production workloads, replace HTTP Basic with signed JWT/OAuth2 Bearer tokens or an API gateway / short-lived verified token cache.
+- **Stateless HTTP Basic Trade-off:** Per-request BCrypt verification adds CPU latency (~100+ ms/request at cost 10). For high-throughput production workloads, replace HTTP Basic with signed JWT/OAuth2 Bearer tokens or an API gateway.
 - **Least-Privilege DB Access:** In production, provision a dedicated application PostgreSQL role with DML permissions only (run Flyway migrations under a separate migration role if strict schema-DDL separation is required).
 - **Rate Limiting:** In-memory per-instance token-bucket rate limiting protects a single instance; in horizontally scaled deployments behind a load balancer, enforce distributed rate limiting at the ingress/API gateway.
 - **PII Handling:** Candidate records contain personal data. Request logs record only HTTP method, path, status, latency, and `correlationId` — never query parameters, headers, credentials, or bodies.

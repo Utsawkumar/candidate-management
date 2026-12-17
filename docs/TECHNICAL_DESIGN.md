@@ -6,22 +6,23 @@ The Candidate Management API is a stateless Spring Boot 3.4 REST service backed 
 
 ## Architecture
 
-I kept the application as a **modular monolith** organized by concern (`candidate`, `common`, `config`) rather than splitting into microservices or adding unnecessary interface/mapper layers:
+I kept the application as a **stateless modular monolith** using an enterprise Spring Boot layered package layout (`config`, `filter`, `controller`, `dto`, `mapper`, `service`, `repository`, `specification`, `entity`, `exception`, `util`) rather than splitting into microservices:
 
-1. **Servlet Filters (`config`):**
+1. **HTTP Filters (`filter`):**
    - `CorrelationIdFilter` runs first (`HIGHEST_PRECEDENCE`), validates or generates `X-Request-Id` (blocking CRLF log injection), binds it to SLF4J `MDC`, and logs PII-free request summaries (`method`, `path`, `status`, `durationMs`).
    - `RequestSizeLimitFilter` enforces a 64 KB cap on request bodies for both `Content-Length` and chunked streams (`413 Payload Too Large`).
    - `RateLimitFilter` applies a bounded-memory per-IP token bucket (`429 Too Many Requests` + `Retry-After`), skipping `/actuator/health/**` probes.
-2. **Security Layer (`config`):**
+2. **Security & Config (`config`):**
    - Stateless Spring Security (`SessionCreationPolicy.STATELESS`) with HTTP Basic and BCrypt (`BCryptPasswordEncoder(10)`).
    - Role-based access control: `READER` can call `GET /api/v1/candidates/**`; `ADMIN` can call all CRUD endpoints and non-health `/actuator/**` endpoints.
    - `AppSecurityProperties` fails startup in `prod` (`require-strong-credentials: true`) if credentials are missing, short (`< 12` chars), or match known dev defaults.
    - Security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `CSP`, `Cache-Control`) and profile-gated Swagger UI (`app.openapi.public=false` in `prod`).
-3. **Controller Layer (`candidate`):**
+3. **Controller, DTO & Mapper (`controller`, `dto`, `mapper`):**
    - `CandidateController` handles HTTP mapping, Jakarta Bean Validation, allowlisted sort fields (`CandidateSortField`), `ETag` response headers, and `If-Match` parsing.
-4. **Service Layer (`candidate`):**
-   - `CandidateService` owns `@Transactional` boundaries (`readOnly = true` for reads), field normalization, optimistic locking version checks, bounded offset pagination (`page <= 10,000`, `size <= 100`), and keyset cursor pagination.
-5. **Persistence Layer (`candidate`):**
+   - Java `record` DTOs (`CandidateRequest`, `CandidateResponse`, `PagedResponse`, `CursorPageResponse`) isolate the API contract from JPA entities via explicit `CandidateMapper` methods.
+4. **Service Layer (`service`, `util`):**
+   - `CandidateService` owns `@Transactional` boundaries (`readOnly = true` for reads), optimistic locking version checks, bounded offset pagination (`page <= 10,000`, `size <= 100`), and keyset cursor pagination (`CandidateCursor`).
+5. **Persistence & Exceptions (`repository`, `specification`, `entity`, `exception`):**
    - `CandidateRepository` uses Spring Data JPA + `JpaSpecificationExecutor` with parameterized Criteria queries (`CandidateSpecifications`).
    - `GlobalExceptionHandler` + `ProblemDetailWriter` standardize all errors (MVC, validation, security `401`/`403`, `413`, `429`) to RFC 9457 `application/problem+json`.
 

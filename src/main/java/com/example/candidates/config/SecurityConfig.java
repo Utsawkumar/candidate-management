@@ -1,6 +1,6 @@
 package com.example.candidates.config;
 
-import com.example.candidates.common.ProblemDetailWriter;
+import com.example.candidates.exception.ProblemDetailWriter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

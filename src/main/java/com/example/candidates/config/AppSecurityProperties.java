@@ -23,7 +23,7 @@ public class AppSecurityProperties {
     private boolean requireStrongCredentials = true;
 
     @PostConstruct
-    void validate() {
+    public void validate() {
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             throw new IllegalStateException("app.security.username and app.security.password must be configured.");
         }

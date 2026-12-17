@@ -4,7 +4,7 @@
 
 I used AI coding assistants during development as a pair-programming tool to speed up boilerplate and stress-test design choices:
 
-- **Project scaffolding:** Outlining the package-by-feature layout (`candidate`, `common`, `config`), Maven dependencies, and Spring profiles (`dev`, `prod`, `test`).
+- **Project scaffolding:** Outlining the layered enterprise package layout (`config`, `controller`, `dto`, `entity`, `exception`, `filter`, `mapper`, `repository`, `service`, `specification`, `util`), Maven dependencies, and Spring profiles (`dev`, `prod`, `test`).
 - **Database and query design:** Comparing PostgreSQL indexing options for substring search (`pg_trgm` GIN vs full-text `tsvector`) and reviewing keyset cursor pagination patterns in Spring Data JPA.
 - **Boilerplate and tests:** Drafting initial DTO records, RFC 9457 `ProblemDetail` mappings, security filter scaffolding, and baseline unit/`@WebMvcTest` cases, plus the `k6` load-test script.
 - **Documentation review:** Structuring the README and design notes cleanly.
@@ -36,5 +36,5 @@ Every AI-suggested change was reviewed against actual Spring Boot 3.4 / Hibernat
 
 - **Redis-backed distributed rate limiting and caching:** Adding Redis for an assignment-sized REST API introduces infrastructure overhead without measured traffic to justify it. I implemented a bounded-memory in-process token bucket (`RateLimitFilter`) for single-node protection and documented moving rate limiting to an API gateway or Redis if deployed across multiple replicas.
 - **Elasticsearch / OpenSearch for candidate search:** Unnecessary operational complexity at this stage; PostgreSQL `pg_trgm` GIN indexes keep search transactional and inside one database.
-- **MapStruct + extra service/DAO interfaces:** With one primary aggregate (`Candidate`), static mapping (`CandidateResponse.from(...)`) and direct `CandidateService` -> `CandidateRepository` wiring keep stack traces and debugging straightforward.
+- **MapStruct + extra service/DAO interfaces:** With one primary aggregate (`Candidate`), a lightweight explicit `CandidateMapper` utility and direct `CandidateService` -> `CandidateRepository` wiring keep mapping clean and stack traces easy to debug without annotation-processor complexity.
 - **H2 in-memory fallback for integration tests:** H2 diverges from PostgreSQL on `pg_trgm`, `TIMESTAMPTZ`, `CHECK` constraints, and `ON DELETE CASCADE`, so I kept integration tests strictly on PostgreSQL 16 (via Testcontainers or `TEST_DATABASE_URL`).

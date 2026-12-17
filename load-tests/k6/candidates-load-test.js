@@ -5,7 +5,7 @@ import { Rate } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const USERNAME = __ENV.APP_USERNAME || 'admin';
-const PASSWORD = __ENV.APP_PASSWORD || 'local-dev-only-change-me';
+const PASSWORD = __ENV.APP_PASSWORD || 'Admin';
 const SCENARIO = (__ENV.SCENARIO || 'normal').toLowerCase();
 
 const AUTH_HEADER = `Basic ${encoding.b64encode(`${USERNAME}:${PASSWORD}`)}`;
