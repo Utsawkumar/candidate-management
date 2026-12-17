@@ -1,15 +1,15 @@
 spring:
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/candidates}
-    username: ${DATABASE_USERNAME:candidate_app}
-    password: ${DATABASE_PASSWORD:candidate_local_password}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
 
 app:
   security:
     username: ${APP_USERNAME:admin}
-    password: ${APP_PASSWORD:local-dev-only-change-me}
+    password: ${APP_PASSWORD:admin}
     reader-username: ${APP_READER_USERNAME:reader}
-    reader-password: ${APP_READER_PASSWORD:local-reader-only-change-me}
+    reader-password: ${APP_READER_PASSWORD:admin}
     require-strong-credentials: false
   openapi:
     public: true

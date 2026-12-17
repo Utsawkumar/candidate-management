@@ -9,14 +9,19 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import org.hibernate.annotations.BatchSize;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,13 +31,16 @@ import java.util.UUID;
 @Entity
 @Table(name = "candidates",
         uniqueConstraints = @UniqueConstraint(name = "uk_candidates_email", columnNames = "email"))
-public class Candidate {
+public class Candidate implements Persistable<UUID> {
 
     @Id
     private UUID id;
 
     @Version
-    private long version;
+    private Long version;
+
+    @Transient
+    private boolean newEntity = true;
 
     @Column(nullable = false, length = 80)
     private String firstName;
@@ -62,15 +70,25 @@ public class Candidate {
     @Column(nullable = false, length = 20)
     private CandidateStatus status;
 
-    @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    @UpdateTimestamp
     @Column(nullable = false)
     private Instant updatedAt;
 
     protected Candidate() {
+    }
+
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public Candidate(String firstName, String lastName, String email, String phone,
@@ -101,8 +119,20 @@ public class Candidate {
         this.status = status;
     }
 
+    @PostPersist
+    @PostLoad
+    void markNotNew() {
+        this.newEntity = false;
+    }
+
+    @Override
+    public boolean isNew() {
+        return newEntity;
+    }
+
+    @Override
     public UUID getId() { return id; }
-    public long getVersion() { return version; }
+    public long getVersion() { return version == null ? 0L : version; }
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public String getEmail() { return email; }

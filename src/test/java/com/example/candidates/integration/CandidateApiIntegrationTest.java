@@ -39,9 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CandidateApiIntegrationTest {
 
     private static final String ADMIN_USER = "admin";
-    private static final String ADMIN_PASS = "local-dev-only-change-me";
+    private static final String ADMIN_PASS = "admin";
     private static final String READER_USER = "reader";
-    private static final String READER_PASS = "local-reader-only-change-me";
+    private static final String READER_PASS = "admin";
 
     private static PostgreSQLContainer<?> postgresContainer;
 

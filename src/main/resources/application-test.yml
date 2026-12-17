@@ -1,9 +1,9 @@
 app:
   security:
     username: admin
-    password: local-dev-only-change-me
+    password: admin
     reader-username: reader
-    reader-password: local-reader-only-change-me
+    reader-password: admin
     require-strong-credentials: false
   openapi:
     public: true
